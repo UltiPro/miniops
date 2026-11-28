@@ -27,6 +27,7 @@ JOB = TrainJob(
     data="data/train.parquet",
     target="revenue",
     output="output",
+    seed=42,
 )
 ENVIRONMENT = Environment(miniops="0.1.0", python="3.12.16", platform="Linux", machine="x86_64")
 
@@ -54,6 +55,12 @@ def test_infinity_and_nan_in_params_survive(tmp_path: Path) -> None:
 def test_a_path_with_a_backslash_is_refused() -> None:
     with pytest.raises(ValidationError, match="String should match pattern"):
         TrainJob.model_validate(JOB.model_dump() | {"data": "data\\train.parquet"})
+
+
+@pytest.mark.parametrize("seed", [-1, 2**32])
+def test_a_seed_that_numpy_cannot_take_is_refused(seed: int) -> None:
+    with pytest.raises(ValidationError, match="seed"):
+        TrainJob.model_validate(JOB.model_dump() | {"seed": seed})
 
 
 @pytest.mark.parametrize(

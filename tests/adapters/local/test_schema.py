@@ -9,15 +9,13 @@ import pytest
 
 from miniops.adapters.local import schema
 from miniops.adapters.local.metadata import SqliteMetadataStore
-from miniops.core.entities import Model, Task
+from miniops.core.entities import Model, ModelVersion, Run, Task
 from miniops.core.errors import IncompatibleStoreError
+from miniops.core.versions import FIRST_VERSION
 
+NOW = datetime(2026, 11, 11, 12, 0, tzinfo=UTC)
 MODEL = Model(
-    id=uuid4(),
-    name="churn",
-    flavor="sklearn",
-    task=Task.BINARY_CLASSIFICATION,
-    created_at=datetime(2026, 11, 11, 12, 0, tzinfo=UTC),
+    id=uuid4(), name="churn", flavor="sklearn", task=Task.BINARY_CLASSIFICATION, created_at=NOW
 )
 
 
@@ -77,6 +75,30 @@ def test_an_older_store_is_upgraded_after_a_backup(
     assert "deployments" not in tables_of(backup)
     with SqliteMetadataStore(backup) as store:
         assert store.list_models() == [MODEL]
+
+
+def test_a_run_from_the_first_schema_reads_back_after_the_upgrade(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "metadata.db"
+    monkeypatch.setattr(schema, "MIGRATIONS", schema.MIGRATIONS[:1])
+    version = ModelVersion(id=uuid4(), model_id=MODEL.id, number=FIRST_VERSION, created_at=NOW)
+    with SqliteMetadataStore(path) as store:
+        store.add_model(MODEL)
+        store.add_version(version)
+    run_id = uuid4()
+    with closing(sqlite3.connect(path, autocommit=True)) as connection:
+        connection.execute(
+            "INSERT INTO runs (id, version_id, status, started_at, miniops_version, params, "
+            "metrics) VALUES (?, ?, 'running', ?, '0.1.0a1', '{}', '{}')",
+            (str(run_id), str(version.id), NOW.isoformat(timespec="microseconds")),
+        )
+    monkeypatch.undo()
+
+    with SqliteMetadataStore(path) as store:
+        run = store.get_run(run_id)
+
+    assert run == Run(id=run_id, version_id=version.id, started_at=NOW, miniops_version="0.1.0a1")
 
 
 def test_a_failed_upgrade_changes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -19,6 +19,7 @@ from miniops.core.entities import (
     Model,
     ModelVersion,
     Run,
+    RunEnvironment,
     RunStatus,
     Signature,
     Task,
@@ -260,11 +261,18 @@ def test_a_run_comes_back_as_it_was_stored(store: SqliteMetadataStore) -> None:
         snapshot=ArtifactRef(key="snapshots/ab/cdef.zip", digest="b" * 64, size=2048),
         lock_digest="c" * 64,
         code_commit="5d73e7c",
+        author="Ada Lovelace <ada@example.com>",
+        seed=42,
         artifact=ARTIFACT,
         signature=Signature(
             inputs=(Column("age", "Int64"), Column("plan", "String", nullable=True)),
             outputs=(Column("churn", "Float64"),),
         ),
+        environment=RunEnvironment(
+            miniops="0.1.0", python="3.12.16", platform="Linux-6.8-x86_64", machine="x86_64"
+        ),
+        trusted_types=("sklearn.tree._tree.Tree",),
+        log=ArtifactRef(key="runs/7c1e/train.log", digest="d" * 64, size=512),
         finished_at=LATER,
     )
 

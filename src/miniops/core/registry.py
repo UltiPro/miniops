@@ -65,21 +65,20 @@ def create_model(
         AlreadyExistsError: If there is a model with this name already, or the directory exists.
         NotFoundError: If miniOPs has no template for the flavor.
     """
-    now = datetime.now(UTC)
-    model = Model(id=uuid4(), name=name, flavor=flavor, task=task, created_at=now)
-    draft = ModelVersion(id=uuid4(), model_id=model.id, number=FIRST_VERSION, created_at=now)
+    model, draft = _new_model(name, flavor, task)
     if metadata.get_model(name) is not None:
         raise AlreadyExistsError(f"There is already a model named {name!r}.")
     directory.parent.mkdir(parents=True, exist_ok=True)
     try:
         directory.mkdir()
     except FileExistsError as error:
-        raise AlreadyExistsError(f"{directory} already exists.") from error
+        raise AlreadyExistsError(
+            f"{directory} already exists. If it holds a model, `miniops train {name}` adds the "
+            "model to the store."
+        ) from error
     try:
         write_model_files(directory, name, flavor, task)
-        with metadata.transaction():
-            metadata.add_model(model)
-            metadata.add_version(draft)
+        _store(metadata, model, draft)
     except BaseException:
         # An interrupt can arrive after the commit, and a stored model keeps its directory.
         stored = metadata.get_model(name)
@@ -87,6 +86,31 @@ def create_model(
             shutil.rmtree(directory, ignore_errors=True)
         raise
     return draft
+
+
+def register_model(metadata: MetadataStore, name: str, flavor: str, task: Task) -> ModelVersion:
+    """Add a model whose directory exists already, as in a fresh clone, with its first draft.
+
+    Returns the draft.
+
+    Raises:
+        AlreadyExistsError: If there is a model with this name already.
+    """
+    model, draft = _new_model(name, flavor, task)
+    _store(metadata, model, draft)
+    return draft
+
+
+def _new_model(name: str, flavor: str, task: Task) -> tuple[Model, ModelVersion]:
+    now = datetime.now(UTC)
+    model = Model(id=uuid4(), name=name, flavor=flavor, task=task, created_at=now)
+    return model, ModelVersion(id=uuid4(), model_id=model.id, number=FIRST_VERSION, created_at=now)
+
+
+def _store(metadata: MetadataStore, model: Model, draft: ModelVersion) -> None:
+    with metadata.transaction():
+        metadata.add_model(model)
+        metadata.add_version(draft)
 
 
 def _entry(metadata: MetadataStore, model: Model) -> CatalogEntry:

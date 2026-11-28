@@ -3,3 +3,13 @@ name = "$name"
 flavor = "$flavor"
 task = "$task"
 entrypoint = "model.py:$class_name"
+
+[train]
+# A Parquet file with the inputs and the target column, relative to the project directory.
+data = "data/train.parquet"
+target = "target"
+seed = 42
+
+[params]
+# Given to build() in model.py.
+n_estimators = 100

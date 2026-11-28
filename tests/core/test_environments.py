@@ -110,6 +110,7 @@ def test_a_new_model_gets_an_environment_that_trains_it(tmp_path: Path) -> None:
         data="train.parquet",
         target="churned",
         output="output",
+        seed=0,
     )
     write_job(job, tmp_path / "job.json")
     finished = subprocess.run(

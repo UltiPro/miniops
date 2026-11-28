@@ -25,7 +25,10 @@ def list_models(
         elif entries := list_catalog(stores.metadata):
             typer.echo(_models(entries))
         else:
-            typer.echo("No models yet. Create one with `miniops new`.")
+            typer.echo(
+                "No models yet. Create one with `miniops new`, or train one that is in models/ "
+                "with `miniops train`."
+            )
 
 
 @registry_app.command("show")

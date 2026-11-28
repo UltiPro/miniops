@@ -1,5 +1,6 @@
 import os
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -8,7 +9,7 @@ import pytest
 
 from miniops import tools
 from miniops.core.errors import ToolError
-from miniops.tools import find_tool, git_config, run_tool, tool_version
+from miniops.tools import find_tool, git_commit, git_config, run_tool, tool_version
 
 WINDOWS = sys.platform == "win32"
 
@@ -181,3 +182,22 @@ def test_a_git_configuration_that_cannot_be_read_is_reported(git: Path, tmp_path
 
     with pytest.raises(OSError, match="exited with code"):
         git_config(git, "user.name")
+
+
+def test_the_commit_of_a_repository_is_read(
+    git: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    project = tmp_path / "project"
+    project.mkdir()
+    assert git_commit(git, project) is None
+
+    subprocess.run([git, "-C", project, "init", "--quiet"], check=True)
+    assert git_commit(git, project) is None
+
+    identity = ["-c", "user.name=Ada", "-c", "user.email=ada@example.com"]
+    commit: list[str | Path] = [git, "-C", project, *identity, "commit", "--allow-empty", "-m", "1"]
+    subprocess.run(commit, check=True, capture_output=True)
+    found = git_commit(git, project)
+    assert found is not None
+    assert len(found) == 40

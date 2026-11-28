@@ -2,7 +2,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import AfterValidator, Field
+from pydantic import AfterValidator, Field, JsonValue
 
 from miniops.config.toml import Table, load
 from miniops.core.entities import Task, require_name
@@ -31,10 +31,23 @@ class ModelSection(Table):
     entrypoint: str = Field(pattern=r"^[A-Za-z_][A-Za-z0-9_]*\.py:[A-Za-z_][A-Za-z0-9_]*$")
 
 
+class TrainSection(Table):
+    """The ``[train]`` table of ``model.toml``."""
+
+    # A Parquet file, relative to the project directory.
+    data: Annotated[str, Field(min_length=1)] | None = None
+    target: str = Field(min_length=1)
+    # The range of seeds that numpy takes.
+    seed: int = Field(default=42, ge=0, lt=2**32)
+
+
 class ModelConfig(Table):
     """The content of ``model.toml``."""
 
     model: ModelSection
+    train: TrainSection | None = None
+    # Given to build() of the model class.
+    params: dict[str, JsonValue] = Field(default_factory=dict)
 
 
 def load_model_config(directory: Path) -> ModelConfig:

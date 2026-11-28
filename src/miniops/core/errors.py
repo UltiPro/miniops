@@ -55,3 +55,7 @@ class ProtocolError(MiniopsError):
 
 class ToolError(MiniopsError):
     """A program that miniOPs runs, like uv, is missing or failed."""
+
+
+class TrainingError(MiniopsError):
+    """A training failed. Its run in the store says why."""

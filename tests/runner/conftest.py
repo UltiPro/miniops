@@ -47,6 +47,7 @@ def make_job(workdir: Path) -> Callable[..., Path]:
             "data": "train.parquet",
             "target": "churned",
             "output": "output",
+            "seed": 0,
         }
         path = workdir / "job.json"
         write_job(TrainJob.model_validate(fields | changes), path)

@@ -76,7 +76,7 @@ jobs:
       - run: uv build
       # Install the wheel the way a user gets it from PyPI: no lock file, newest dependencies.
       # A project and a model made with it outside the repository check the packaged templates,
-      # and model.py, which imports the flavor, checks the model environment.
+      # and a training checks the model environment, which has polars to write the data.
       - name: Use the built package
         run: |
           miniops() { uv run --isolated --no-project --with "$GITHUB_WORKSPACE"/dist/*.whl miniops "$@"; }
@@ -86,7 +86,9 @@ jobs:
           miniops init
           miniops new churn --flavor sklearn --task binary_classification
           cat models/churn/.python-version
-          models/churn/.venv/bin/python models/churn/model.py
+          mkdir data
+          models/churn/.venv/bin/python -c "import polars as pl; pl.DataFrame({'age': [21, 35, 47, 52], 'target': [0, 1, 0, 1]}).write_parquet('data/train.parquet')"
+          miniops train churn
 
   all-checks:
     name: All checks
