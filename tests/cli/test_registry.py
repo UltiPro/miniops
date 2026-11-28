@@ -87,7 +87,10 @@ def test_registry_list_says_when_there_are_no_models(
     result = runner.invoke(app, ["registry", "list"])
 
     assert result.exit_code == 0
-    assert result.stdout == "No models yet. Create one with `miniops new`.\n"
+    assert result.stdout == (
+        "No models yet. Create one with `miniops new`, or train one that is in models/ with "
+        "`miniops train`.\n"
+    )
 
 
 @pytest.mark.usefixtures("project")

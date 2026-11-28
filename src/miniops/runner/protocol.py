@@ -10,6 +10,7 @@ from miniops.core.errors import ProtocolError
 
 PROTOCOL: Final = 1
 RESULT_FILE = "result.json"
+MODEL_DIR = "model"
 # A backslash would be part of a file name on Linux, where a job can run in a container.
 _PATH = r"^[^\\]+$"
 
@@ -34,7 +35,11 @@ class TrainJob(_File):
     data: str = Field(pattern=_PATH, description="The Parquet file to train on.")
     target: str
     output: str = Field(
-        pattern=_PATH, description="The directory for the files of the model and the result."
+        pattern=_PATH,
+        description="The directory for the result and, in model/, the files of the trained model.",
+    )
+    seed: int = Field(
+        ge=0, lt=2**32, description="Seeds the random generators of Python and numpy."
     )
 
 

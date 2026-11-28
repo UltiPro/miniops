@@ -68,6 +68,15 @@ MIGRATIONS: tuple[str, ...] = (
         FOREIGN KEY (model_id, version_id) REFERENCES versions (model_id, id)
     );
     """,
+    """
+    ALTER TABLE runs ADD COLUMN author TEXT;
+    ALTER TABLE runs ADD COLUMN seed INTEGER;
+    ALTER TABLE runs ADD COLUMN environment TEXT;
+    ALTER TABLE runs ADD COLUMN trusted_types TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE runs ADD COLUMN log_key TEXT;
+    ALTER TABLE runs ADD COLUMN log_digest TEXT;
+    ALTER TABLE runs ADD COLUMN log_size INTEGER;
+    """,
 )
 
 

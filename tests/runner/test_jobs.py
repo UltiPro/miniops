@@ -1,5 +1,6 @@
 import logging
 import platform
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 
@@ -143,15 +144,30 @@ def test_model_code_that_exits_has_failed(workdir: Path, make_job: Callable[...,
     )
 
 
-def test_the_traceback_of_a_failure_goes_to_the_log(
-    make_job: Callable[..., Path], caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize(
+    ("changes", "message", "traceback"),
+    [
+        (
+            {"target": "spend"},
+            "The training failed: The data has no target column 'spend'.",
+            False,
+        ),
+        ({"params": {"n_estimators": "many"}}, "The training failed", True),
+    ],
+)
+def test_only_an_unexpected_failure_leaves_its_traceback_in_the_log(
+    make_job: Callable[..., Path],
+    caplog: pytest.LogCaptureFixture,
+    changes: dict[str, object],
+    message: str,
+    traceback: bool,
 ) -> None:
     with caplog.at_level(logging.INFO, logger="miniops"):
-        run(make_job(target="spend"))
+        run(make_job(**changes))
 
     [failure] = [record for record in caplog.records if record.levelno == logging.ERROR]
-    assert failure.getMessage() == "The training failed"
-    assert failure.exc_info is not None
+    assert failure.getMessage() == message
+    assert (failure.exc_info is not None) is traceback
 
 
 def test_the_model_can_import_its_own_modules(workdir: Path, make_job: Callable[..., Path]) -> None:
@@ -164,6 +180,28 @@ def test_the_model_can_import_its_own_modules(workdir: Path, make_job: Callable[
     )
 
     assert run(make_job(params={})).failure is None
+
+
+def test_the_seed_of_the_job_seeds_python_and_numpy(
+    workdir: Path, make_job: Callable[..., Path]
+) -> None:
+    model = (workdir / "model.py").read_text(encoding="utf-8")
+    draw = (
+        'Path(__file__).with_name("drawn.txt").write_text(f"{random.random()} '
+        '{numpy.random.random()}")\n        return Pipeline('
+    )
+    (workdir / "model.py").write_text(
+        "import random\nfrom pathlib import Path\n\nimport numpy\n"
+        + model.replace("return Pipeline(", draw),
+        encoding="utf-8",
+    )
+
+    def drawn(seed: int) -> str:
+        shutil.rmtree(workdir / "output", ignore_errors=True)
+        assert run(make_job(seed=seed)).failure is None
+        return (workdir / "drawn.txt").read_text(encoding="utf-8")
+
+    assert drawn(7) == drawn(7) != drawn(8)
 
 
 def test_the_output_of_an_earlier_job_is_left_alone(

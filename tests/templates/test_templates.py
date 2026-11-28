@@ -11,7 +11,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from miniops import __version__, templates
-from miniops.config.model import Flavor, load_model_config
+from miniops.config.model import Flavor, TrainSection, load_model_config
 from miniops.core.entities import Task
 from miniops.core.errors import NotFoundError
 from miniops.flavors.sklearn import SklearnModel
@@ -33,12 +33,14 @@ def model_class(directory: Path) -> type[SklearnModel]:
 def test_the_template_gives_a_model_config_that_is_valid(tmp_path: Path) -> None:
     write_model_files(tmp_path, "churn", "sklearn", Task.BINARY_CLASSIFICATION)
 
-    model = load_model_config(tmp_path).model
+    config = load_model_config(tmp_path)
 
-    assert model.name == "churn"
-    assert model.flavor is Flavor.SKLEARN
-    assert model.task is Task.BINARY_CLASSIFICATION
-    assert model.entrypoint == "model.py:Churn"
+    assert config.model.name == "churn"
+    assert config.model.flavor is Flavor.SKLEARN
+    assert config.model.task is Task.BINARY_CLASSIFICATION
+    assert config.model.entrypoint == "model.py:Churn"
+    assert config.train == TrainSection(data="data/train.parquet", target="target", seed=42)
+    assert config.params == {"n_estimators": 100}
 
 
 @pytest.mark.parametrize(

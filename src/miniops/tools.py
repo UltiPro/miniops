@@ -49,6 +49,19 @@ def git_config(git: Path, key: str) -> str | None:
     return _output(git, result).strip() or None
 
 
+def git_commit(git: Path, directory: Path) -> str | None:
+    """Return the commit that the git repository of ``directory`` is at, or None without one.
+
+    Raises:
+        OSError: If git does not run or does not answer.
+    """
+    result = _run(git, "-C", str(directory), "rev-parse", "--verify", "--quiet", "HEAD")
+    # git exits with 128 outside a repository and with 1 in one without commits.
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip() or None
+
+
 def run_tool(tool: Path, *arguments: str, env: Mapping[str, str] | None = None) -> None:
     """Run a program that prints to the terminal itself, and wait as long as it takes.
 
@@ -61,7 +74,7 @@ def run_tool(tool: Path, *arguments: str, env: Mapping[str, str] | None = None) 
     try:
         code = subprocess.run([tool, *arguments], env=env, check=False).returncode
     except OSError as error:
-        raise _does_not_run(tool, error) from error
+        raise does_not_run(tool, error) from error
     if code != 0:
         raise ToolError(f"{tool.stem} {' '.join(arguments)} exited with code {code}.")
 
@@ -81,13 +94,14 @@ def _run(tool: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
         except subprocess.TimeoutExpired as error:
             raise OSError(f"{tool} did not answer within {_TIMEOUT_SECONDS} seconds.") from error
         except OSError as error:
-            raise _does_not_run(tool, error) from error
+            raise does_not_run(tool, error) from error
         return subprocess.CompletedProcess(
             process.args, process.returncode, _text(stdout), _text(stderr)
         )
 
 
-def _does_not_run(tool: Path, error: OSError) -> OSError:
+def does_not_run(tool: Path, error: OSError) -> OSError:
+    """Return the error for a program that could not be started, which names the program."""
     # Windows puts %1 where the name of the program belongs.
     reason = (error.strerror or str(error)).replace("%1", tool.name)
     return OSError(f"{tool} does not run: {reason}")

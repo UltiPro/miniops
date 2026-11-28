@@ -17,6 +17,7 @@ from miniops.core.entities import (
     Model,
     ModelVersion,
     Run,
+    RunEnvironment,
     RunStatus,
     Signature,
     Task,
@@ -348,8 +349,13 @@ def _run_row(run: Run) -> _Row:
         **_artifact_row("snapshot", run.snapshot),
         "lock_digest": run.lock_digest,
         "code_commit": run.code_commit,
+        "author": run.author,
+        "seed": run.seed,
         **_artifact_row("artifact", run.artifact),
         "signature": _maybe(run.signature, lambda signature: json.dumps(asdict(signature))),
+        "environment": _maybe(run.environment, lambda found: json.dumps(asdict(found))),
+        "trusted_types": json.dumps(list(run.trusted_types)),
+        **_artifact_row("log", run.log),
         "error": run.error,
     }
 
@@ -372,8 +378,13 @@ def _run(row: sqlite3.Row) -> Run:
         snapshot=_artifact(row, "snapshot"),
         lock_digest=row["lock_digest"],
         code_commit=row["code_commit"],
+        author=row["author"],
+        seed=row["seed"],
         artifact=_artifact(row, "artifact"),
         signature=_maybe(row["signature"], _signature),
+        environment=_maybe(row["environment"], lambda text: RunEnvironment(**json.loads(text))),
+        trusted_types=tuple(json.loads(row["trusted_types"])),
+        log=_artifact(row, "log"),
         error=row["error"],
     )
 

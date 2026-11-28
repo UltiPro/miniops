@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Core domain model: models, versions with semantic version numbers, runs and aliases, with the rules for releasing, renumbering and deleting a version.
-- Interfaces (ports) for the metadata store and the artifact store, and provisional ones for the executor, the serving backend and the image registry.
+- Interfaces (ports) for the metadata store, the artifact store and the executor, and provisional ones for the serving backend and the image registry.
 - Local metadata store in SQLite, the first implementation of the metadata port. Its schema is versioned and upgrades itself when a store is opened, after making a backup.
 - `miniops init` creates a project in the current directory: it writes `miniops.toml` and adds `.miniops/` to `.gitignore`.
 - `miniops config show` prints the configuration of the project that the current directory belongs to.
@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Local artifact store, the first implementation of the artifact port: files in `.miniops/artifacts/`. A stored file is never replaced, and its content is checked against its digest when it is read.
 - `miniops new <name> --flavor sklearn --task <task>` creates a model in the project: the directory `models/<name>/` with `model.toml`, a `model.py` to fill in, `pyproject.toml` and `.python-version`, the model in the store with its first draft, `1.0.0`, and the environment of the model, which uv creates with `uv.lock`. When the environment fails, the model stays and `miniops env sync <name>` finishes it.
 - `miniops env sync <name>` creates or updates the environment of a model from its `pyproject.toml` and `uv.lock`.
+- `miniops train <name>` trains the draft of a model in its environment and records the run. The Parquet file, the target column and the random seed come from the new `[train]` table of `model.toml`, the parameters of `build` from `[params]`, and `--data` and `--seed` replace them for one training. It first brings the environment in line with `pyproject.toml` and `uv.lock`, as `miniops env sync` does. The run keeps the author from git, the seed, the versions of miniOPs and Python, the system, a snapshot of the model directory, the commit, the training log and the trained model. A model directory that the store does not know yet, as in a fresh clone, is registered first.
 - `miniops registry list` shows the models of the project, `miniops registry list <model>` the versions of one model, and `miniops registry show <model> --version <number or alias>` one version.
 - `miniops doctor` checks that uv and git are installed and that git has a user name and email, and inside a project, its configuration and the schema version of its store. It changes nothing and ends with exit code 1 when it finds a problem.
 - The scikit-learn flavor, installed with `miniops-ml[sklearn]` (polars, scikit-learn and skops). A model class subclasses `SklearnModel` and returns its estimator from `build`. It trains on a polars DataFrame, checks that the target column fits the task, predicts a `prediction` column and saves the model with skops, which refuses to load types that were not trusted.
@@ -30,7 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - On Windows, output redirected to a file or a pipe shows a character that its code page lacks as `?`, instead of stopping the command.
 - An unexpected error inside a project shows a short message with the path of the log instead of a traceback. Outside a project, where there is no log, the traceback is still shown.
 - pydantic is now a dependency. It validates the configuration files.
-- Continuous integration also runs the tests with the lowest dependency versions that `pyproject.toml` allows, and creates a project and a model with the built package.
+- Continuous integration also runs the tests with the lowest dependency versions that `pyproject.toml` allows, and creates a project and a model with the built package and trains the model.
 
 ## [0.1.0a1] - 2026-11-11
 

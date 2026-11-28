@@ -2,7 +2,9 @@ import importlib
 import inspect
 import logging
 import platform
+import random
 import sys
+from contextlib import suppress
 from pathlib import Path
 from types import ModuleType
 
@@ -12,6 +14,7 @@ from miniops import __version__
 from miniops.core.errors import ConfigError, MiniopsError, describe
 from miniops.flavors.base import FlavorModel
 from miniops.runner.protocol import (
+    MODEL_DIR,
     RESULT_FILE,
     Environment,
     Failure,
@@ -22,8 +25,6 @@ from miniops.runner.protocol import (
 )
 
 logger = logging.getLogger(__name__)
-
-MODEL_DIR = "model"
 
 
 def run(job_file: Path) -> Result:
@@ -45,7 +46,10 @@ def run(job_file: Path) -> Result:
     try:
         result = _train(job, base, output / MODEL_DIR)
     except (Exception, SystemExit) as error:
-        logger.exception("The training failed")
+        if isinstance(error, MiniopsError):
+            logger.error("The training failed: %s", error)
+        else:
+            logger.exception("The training failed")
         result = Result(environment=_environment(), failure=_failure(error))
     write_result(result, output / RESULT_FILE)
     return result
@@ -113,8 +117,14 @@ def _train(job: TrainJob, base: Path, directory: Path) -> Result:
     model_class = load_model_class((base / job.model).resolve(), job.entrypoint)
     data = pl.read_parquet((base / job.data).resolve())
     logger.info(
-        "Training %s for %s on %d rows of %s", job.entrypoint, job.task, len(data), job.data
+        "Training %s for %s on %d rows of %s with the seed %d",
+        job.entrypoint,
+        job.task,
+        len(data),
+        job.data,
+        job.seed,
     )
+    _seed(job.seed)
     model = model_class(job.task)
     signature = model.fit(data, job.target, job.params)
     directory.mkdir()
@@ -129,6 +139,15 @@ def _train(job: TrainJob, base: Path, directory: Path) -> Result:
         files=tuple(files),
         untrusted_types=tuple(model_class.untrusted_types(directory)),
     )
+
+
+def _seed(value: int) -> None:
+    random.seed(value)
+    # An estimator without a random_state of its own draws from the global generator of numpy.
+    with suppress(ImportError):
+        import numpy
+
+        numpy.random.seed(value)
 
 
 def _environment() -> Environment:

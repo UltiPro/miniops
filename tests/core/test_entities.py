@@ -11,6 +11,7 @@ from miniops.core.entities import (
     Model,
     ModelVersion,
     Run,
+    RunEnvironment,
     RunStatus,
     Task,
     VersionRef,
@@ -211,6 +212,26 @@ def test_a_run_starts_as_running_and_records_how_it_ended() -> None:
     assert run.finished_at == LATER
     assert run.metrics == {"roc_auc": 0.87}
     assert run.artifact == ARTIFACT
+
+
+def test_a_run_records_where_it_trained_what_to_trust_and_its_log() -> None:
+    environment = RunEnvironment(
+        miniops="0.1.0", python="3.12.16", platform="Linux-6.8-x86_64", machine="x86_64"
+    )
+    log = ArtifactRef(key="runs/7c1e/train.log", digest=DIGEST, size=512)
+
+    run = running_run(draft()).finish(
+        RunStatus.SUCCEEDED,
+        LATER,
+        artifact=ARTIFACT,
+        environment=environment,
+        trusted_types=("sklearn.tree._tree.Tree",),
+        log=log,
+    )
+
+    assert run.environment == environment
+    assert run.trusted_types == ("sklearn.tree._tree.Tree",)
+    assert run.log == log
 
 
 def test_a_run_ends_only_once() -> None:

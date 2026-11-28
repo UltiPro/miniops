@@ -133,6 +133,16 @@ class Signature:
 
 
 @dataclass(frozen=True)
+class RunEnvironment:
+    """Where a run trained: the versions of miniOPs and Python, the system and the processor."""
+
+    miniops: str
+    python: str
+    platform: str
+    machine: str
+
+
+@dataclass(frozen=True)
 class VersionRef:
     """Points at a released version by number and content.
 
@@ -177,8 +187,15 @@ class Run:
     snapshot: ArtifactRef | None = None
     lock_digest: str | None = None
     code_commit: str | None = None
+    # "Name <email>", as git shows it.
+    author: str | None = None
+    seed: int | None = None
     artifact: ArtifactRef | None = None
     signature: Signature | None = None
+    environment: RunEnvironment | None = None
+    # The types that loading the model has to trust.
+    trusted_types: tuple[str, ...] = ()
+    log: ArtifactRef | None = None
     finished_at: datetime | None = None
     error: str | None = None
 
@@ -202,6 +219,9 @@ class Run:
         metrics: Mapping[str, float] | None = None,
         artifact: ArtifactRef | None = None,
         signature: Signature | None = None,
+        environment: RunEnvironment | None = None,
+        trusted_types: tuple[str, ...] = (),
+        log: ArtifactRef | None = None,
         error: str | None = None,
     ) -> Self:
         """Record how the run ended.
@@ -220,6 +240,9 @@ class Run:
             metrics=self.metrics if metrics is None else metrics,
             artifact=artifact,
             signature=signature,
+            environment=environment,
+            trusted_types=trusted_types,
+            log=log,
             error=error,
         )
 

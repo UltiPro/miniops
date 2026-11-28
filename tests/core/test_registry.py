@@ -18,7 +18,7 @@ from miniops.core.entities import (
     VersionStatus,
 )
 from miniops.core.errors import AlreadyExistsError, NotFoundError
-from miniops.core.registry import create_model, find_model, list_catalog
+from miniops.core.registry import create_model, find_model, list_catalog, register_model
 from miniops.core.versions import FIRST_VERSION, SemVer
 
 NOW = datetime(2026, 11, 16, 12, 0, tzinfo=UTC)
@@ -165,6 +165,26 @@ def test_a_name_that_is_not_valid_creates_nothing(
         create_model(metadata, tmp_path / "models" / "Churn", "Churn", "sklearn", Task.REGRESSION)
 
     assert not (tmp_path / "models").exists()
+
+
+def test_a_model_whose_directory_exists_is_registered_with_a_first_draft(
+    metadata: SqliteMetadataStore, directory: Path
+) -> None:
+    draft = register_model(metadata, "churn", "sklearn", Task.REGRESSION)
+
+    model = metadata.get_model("churn")
+    assert model is not None
+    assert model.task is Task.REGRESSION
+    assert metadata.list_versions(model.id) == [draft]
+    assert draft.number == FIRST_VERSION
+    assert not directory.exists()
+
+
+def test_a_registered_name_is_used_once(metadata: SqliteMetadataStore) -> None:
+    register_model(metadata, "churn", "sklearn", Task.REGRESSION)
+
+    with pytest.raises(AlreadyExistsError, match="already in the store"):
+        register_model(metadata, "churn", "sklearn", Task.REGRESSION)
 
 
 def test_the_catalog_has_every_model_with_its_versions_and_aliases(
